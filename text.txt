@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Tournament App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        .gradient-text {
+            background: linear-gradient(to right, #3B82F6, #14B8A6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .bottom-nav-active i, .bottom-nav-active span {
+            color: #3B82F6; /* blue-500 */
+        }
+        /* FIXED: Removed @apply rules as they don't work with CDN */
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div id="loadingSpinner" class="fixed inset-0 bg-white bg-opacity-75 flex items-center justify-center z-50">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-500"></div>
+    </div>
+
+    <div id="authSection" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-sm w-full bg-white rounded-lg shadow-md p-8">
+            <h1 class="text-3xl font-bold text-center mb-2 gradient-text">Admin Panel</h1>
+            <p class="text-center text-gray-500 mb-6">Please sign in to continue.</p>
+            
+            <form id="loginForm">
+                <div class="mb-4">
+                    <label for="loginEmail" class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                    <input type="email" id="loginEmail" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" required>
+                </div>
+                <div class="mb-6">
+                    <label for="loginPassword" class="block text-gray-700 text-sm font-bold mb-2">Password</label>
+                    <input type="password" id="loginPassword" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" required>
+                </div>
+                <button type="submit" class="w-full text-white font-bold py-2 px-4 rounded-lg bg-gradient-to-r from-blue-500 to-teal-400 hover:opacity-90 transition-opacity">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="appSection" class="hidden max-w-md mx-auto bg-gray-50 min-h-screen pb-20">
+        <header class="bg-white shadow-sm p-4">
+            <h1 class="text-xl font-bold gradient-text text-center">Admin Dashboard</h1>
+        </header>
+
+        <main class="p-4 space-y-4">
+            <div id="dashboardPage">
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg shadow-md text-center">
+                        <p class="text-3xl font-bold text-blue-600" id="statTotalUsers">0</p>
+                        <p class="text-sm text-gray-500">Total Users</p>
+                    </div>
+                     <div class="p-4 bg-teal-50 border border-teal-200 rounded-lg shadow-md text-center">
+                        <p class="text-3xl font-bold text-teal-600" id="statTotalTournaments">0</p>
+                        <p class="text-sm text-gray-500">Tournaments</p>
+                    </div>
+                    <div class="p-4 bg-green-50 border border-green-200 rounded-lg shadow-md text-center">
+                        <p class="text-2xl font-bold text-green-600" id="statTotalPrize">PKR 0</p>
+                        <p class="text-sm text-gray-500">Prize Money</p>
+                    </div>
+                    <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg shadow-md text-center">
+                        <p class="text-2xl font-bold text-purple-600" id="statTotalRevenue">PKR 0</p>
+                        <p class="text-sm text-gray-500">Est. Revenue</p>
+                    </div>
+                </div>
+                <button id="goToCreateTournamentBtn" class="w-full text-white font-bold py-3 px-4 rounded-lg bg-gradient-to-r from-green-500 to-teal-500 hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Create New Tournament
+                </button>
+            </div>
+
+            <div id="tournamentsPage" class="hidden space-y-4">
+                <h2 class="text-2xl font-bold text-gray-800">Manage Tournaments</h2>
+                <div id="tournamentsListAdmin" class="space-y-3"></div>
+            </div>
+            
+            <div id="requestsPage" class="hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-3">Deposit Requests</h2>
+                    <div id="depositRequestsList" class="space-y-3"></div>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-3">Withdrawal Requests</h2>
+                    <div id="withdrawalRequestsList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <div id="usersPage" class="hidden space-y-4">
+                 <h2 class="text-2xl font-bold text-gray-800">User Management</h2>
+                 <div class="relative">
+                     <input type="text" id="userSearchInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 pl-10" placeholder="Search by username or email...">
+                     <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                 </div>
+                 <div id="usersListAdmin" class="space-y-3"></div>
+            </div>
+
+            <div id="settingsPage" class="hidden space-y-6">
+                 <h2 class="text-2xl font-bold text-gray-800">Settings</h2>
+                 <div class="p-4 rounded-lg shadow-md bg-white border border-gray-200">
+                     <p class="block text-gray-700 text-sm font-bold mb-2">Logged in as:</p>
+                     <p id="adminEmail" class="text-gray-800 font-semibold"></p>
+                 </div>
+                
+                 <div class="p-4 rounded-lg shadow-md bg-white border border-gray-200 space-y-4">
+                     <h3 class="text-lg font-bold text-gray-700">App Settings</h3>
+                     <form id="settingsDepositForm">
+                         <label for="depositAccountName" class="block text-gray-700 text-sm font-bold mb-2">Deposit Account Name (e.g., EasyPaisa)</label>
+                         <input type="text" id="depositAccountName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 mb-2" placeholder="e.g., EasyPaisa, JazzCash" required>
+                         <label for="depositAccountNumber" class="block text-gray-700 text-sm font-bold mb-2">Deposit Account Number</label>
+                         <input type="text" id="depositAccountNumber" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 mb-3" placeholder="e.g., 03xx-xxxxxxx" required>
+                         <button type="submit" class="w-full text-white font-bold py-2 px-4 rounded-lg bg-gradient-to-r from-blue-500 to-teal-400 text-sm">Save Deposit Info</button>
+                     </form>
+                     <hr>
+                     <form id="settingsSupportForm">
+                         <label for="supportEmail" class="block text-gray-700 text-sm font-bold mb-2">Support Email</label>
+                         <input type="email" id="supportEmail" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 mb-3" placeholder="support@example.com" required>
+                         <button type="submit" class="w-full text-white font-bold py-2 px-4 rounded-lg bg-gradient-to-r from-blue-500 to-teal-400 text-sm">Save Support Email</button>
+                     </form>
+                 </div>
+
+                 <a href="./index.html" target="_blank" class="block w-full text-center text-blue-600 font-semibold py-3 px-4 rounded-lg bg-blue-100 hover:bg-blue-200 transition-colors">Go to User Panel</a>
+                 <button id="adminLogoutBtn" class="w-full text-white font-bold py-3 px-4 rounded-lg bg-gradient-to-r from-red-500 to-orange-500 hover:opacity-90 transition-opacity">Logout</button>
+            </div>
+            
+            <div id="dynamicContentPage" class="hidden space-y-4"></div>
+        </main>
+        
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around p-2 z-30">
+            <button data-page="dashboardPage" class="nav-btn flex-1 flex flex-col items-center text-gray-500 p-2 bottom-nav-active">
+                <i class="fa-solid fa-chart-pie text-xl"></i>
+                <span class="text-xs font-semibold">Dashboard</span>
+            </button>
+            <button data-page="tournamentsPage" class="nav-btn flex-1 flex flex-col items-center text-gray-500 p-2">
+                <i class="fa-solid fa-trophy text-xl"></i>
+                <span class="text-xs font-semibold">Tournaments</span>
+            </button>
+            <button data-page="requestsPage" class="nav-btn flex-1 flex flex-col items-center text-gray-500 p-2">
+                <i class="fa-solid fa-exchange-alt text-xl"></i>
+                <span class="text-xs font-semibold">Requests</span>
+            </button>
+            <button data-page="usersPage" class="nav-btn flex-1 flex flex-col items-center text-gray-500 p-2">
+                <i class="fa-solid fa-users text-xl"></i>
+                <span class="text-xs font-semibold">Users</span>
+            </button>
+            <button data-page="settingsPage" class="nav-btn flex-1 flex flex-col items-center text-gray-500 p-2">
+                <i class="fa-solid fa-cog text-xl"></i>
+                <span class="text-xs font-semibold">Settings</span>
+            </button>
+        </nav>
+    </div>
+    
+    <div id="notification" class="fixed top-5 right-5 bg-gradient-to-r from-green-500 to-teal-500 text-white py-2 px-5 rounded-lg shadow-lg opacity-0 transform translate-y-10 transition-all duration-300 z-50">
+        <p>Notification Text</p>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- START: FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCu3dzZKT58hrPkpdeYvd_gdjnmqi7B6To",
+            authDomain: "tournamentapppk.firebaseapp.com",
+            databaseURL: "https://tournamentapppk-default-rtdb.firebaseio.com",
+            projectId: "tournamentapppk",
+            storageBucket: "tournamentapppk.firebasestorage.app",
+            messagingSenderId: "559234849049",
+            appId: "1:559234849049:web:dc127ebc85e61a86d8cd88"
+        };
+        // --- END: FIREBASE CONFIGURATION ---
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let currentUser = null;
+        let activeListeners = [];
+        const pages = ['dashboardPage', 'tournamentsPage', 'requestsPage', 'usersPage', 'settingsPage', 'dynamicContentPage'];
+        let allUsersData = {}; // Cache for user data
+
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const authSection = document.getElementById('authSection');
+        const appSection = document.getElementById('appSection');
+        const notification = document.getElementById('notification');
+        
+        // --- UTILS ---
+        const showLoader = () => loadingSpinner.classList.remove('hidden');
+        const hideLoader = () => loadingSpinner.classList.add('hidden');
+        
+        const showNotification = (message, isError = false) => {
+            notification.textContent = message;
+            notification.className = `fixed top-5 right-5 text-white py-2 px-5 rounded-lg shadow-lg opacity-0 transform translate-y-10 transition-all duration-300 z-50 ${isError ? 'bg-gradient-to-r from-red-500 to-orange-500' : 'bg-gradient-to-r from-green-500 to-teal-500'}`;
+            notification.classList.remove('opacity-0', 'translate-y-10');
+            setTimeout(() => {
+                notification.classList.add('opacity-0', 'translate-y-10');
+            }, 3000);
+        };
+        
+        const formatCurrency = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'PKR' }).format(amount || 0).replace('PKR', 'PKR ');
+        const formatDate = (timestamp) => new Date(timestamp).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+
+        const showPage = (pageId) => {
+            pages.forEach(p => document.getElementById(p).classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bottom-nav-active');
+                if (btn.dataset.page === pageId) btn.classList.add('bottom-nav-active');
+            });
+            window.scrollTo(0, 0);
+        };
+        
+        const cleanupListeners = () => {
+            activeListeners.forEach(({ ref, type }) => ref.off(type));
+            activeListeners = [];
+        };
+
+        // --- AUTH ---
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoader();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            try {
+                const userCredential = await auth.signInWithEmailAndPassword(email, password);
+                // Check if user is in the 'admins' node
+                const adminCheck = await db.ref('admins/' + userCredential.user.uid).once('value');
+                if (!adminCheck.exists()) {
+                    await auth.signOut();
+                    throw new Error("Access denied. Not an administrator.");
+                }
+                showNotification('Admin login successful!');
+            } catch (error) {
+                showNotification(error.message, true);
+                hideLoader();
+            }
+        });
+        
+        document.getElementById('adminLogoutBtn').addEventListener('click', () => auth.signOut());
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                // Verify admin status on every state change
+                db.ref('admins/' + user.uid).once('value').then(snapshot => {
+                    if (snapshot.exists()) {
+                        currentUser = user;
+                        authSection.classList.add('hidden');
+                        appSection.classList.remove('hidden');
+                        initializeAppForAdmin();
+                        hideLoader();
+                    } else {
+                        // Log out if they are not an admin
+                        auth.signOut();
+                        showNotification("Access denied. Not an administrator.", true);
+                        hideLoader();
+                    }
+                }).catch(error => {
+                    showNotification("Error checking admin status: " + error.message, true);
+                    auth.signOut();
+                    hideLoader();
+                });
+            } else {
+                currentUser = null;
+                authSection.classList.remove('hidden');
+                appSection.classList.add('hidden');
+                cleanupListeners();
+                hideLoader();
+            }
+        });
+        
+        // --- APP INIT & NAVIGATION ---
+        const initializeAppForAdmin = () => {
+            showPage('dashboardPage');
+            loadDashboardStats();
+            loadAllTournamentsAdmin(); 
+            loadAllUsersAdmin();
+            loadSettings();
+            loadDepositRequests();      // <-- Functions are called here
+            loadWithdrawalRequests();
+
+            document.getElementById('settingsDepositForm').addEventListener('submit', handleSaveDepositSettings);
+            document.getElementById('settingsSupportForm').addEventListener('submit', handleSaveSupportSettings);
+            document.getElementById('adminEmail').textContent = auth.currentUser.email;
+        };
+
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => showPage(btn.dataset.page)));
+        document.getElementById('goToCreateTournamentBtn').addEventListener('click', () => renderCreateTournamentPage()); 
+        document.getElementById('userSearchInput').addEventListener('input', (e) => renderUsersList(e.target.value.toLowerCase()));
+
+        // --- SETTINGS ---
+        const handleSaveDepositSettings = async (e) => {
+            e.preventDefault();
+            showLoader();
+            const accountName = document.getElementById('depositAccountName').value;
+            const accountNumber = document.getElementById('depositAccountNumber').value;
+            try {
+                await db.ref('adminSettings/depositInfo').set({ accountName, accountNumber });
+                showNotification('Deposit information saved successfully!');
+            } catch (error) {
+                showNotification(`Error: ${error.message}`, true);
+            } finally {
+                hideLoader();
+            }
+        };
+
+        const handleSaveSupportSettings = async (e) => {
+            e.preventDefault();
+            showLoader();
+            const email = document.getElementById('supportEmail').value;
+            try {
+                await db.ref('adminSettings/supportEmail').set(email);
+                showNotification('Support email saved successfully!');
+            } catch (error) {
+                showNotification(`Error: ${error.message}`, true);
+            } finally {
+                hideLoader();
+            }
+        };
+
+        const loadSettings = () => {
+            const depositRef = db.ref('adminSettings/depositInfo');
+            depositRef.on('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    const info = snapshot.val();
+                    document.getElementById('depositAccountName').value = info.accountName || '';
+                    document.getElementById('depositAccountNumber').value = info.accountNumber || '';
+                }
+            });
+            activeListeners.push({ ref: depositRef, type: 'value' });
+
+            const supportRef = db.ref('adminSettings/supportEmail');
+            supportRef.on('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    document.getElementById('supportEmail').value = snapshot.val() || '';
+                }
+            });
+            activeListeners.push({ ref: supportRef, type: 'value' });
+        };
+
+        // --- REQUESTS (FIXED PATHS) ---
+        const loadDepositRequests = () => {
+             // ***** FIXED: Path changed from 'depositRequests' to 'requests/deposits' *****
+             const requestsRef = db.ref('requests/deposits').orderByChild('status').equalTo('Pending');
+             const listEl = document.getElementById('depositRequestsList');
+
+             requestsRef.on('value', snapshot => {
+                 listEl.innerHTML = '';
+                 if (!snapshot.exists()) {
+                     listEl.innerHTML = '<p class="text-center text-gray-500">No pending deposit requests.</p>';
+                     return;
+                 }
+                 snapshot.forEach(child => {
+                     const reqId = child.key;
+                     const req = child.val();
+                     const card = document.createElement('div');
+   
